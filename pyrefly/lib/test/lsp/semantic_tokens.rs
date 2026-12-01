@@ -2952,6 +2952,427 @@ token-type: property
     );
 }
 
+#[test]
+fn readonly_property_test() {
+    let code = r#"
+from functools import cached_property
+
+class Box:
+    field: int
+
+    @property
+    def label(self) -> str:
+        return "box"
+
+    @property
+    def size(self) -> int:
+        return 1
+
+    @size.setter
+    def size(self, value: int) -> None: ...
+
+    @cached_property
+    def area(self) -> int:
+        return 1
+
+box = Box()
+box.field
+box.label
+box.size
+box.area
+"#;
+    assert_full_semantic_tokens(
+        &[("main", code)],
+        r#"
+# main.py
+line: 1, column: 5, length: 9, text: functools
+token-type: namespace
+
+line: 1, column: 22, length: 15, text: cached_property
+token-type: class
+
+line: 3, column: 6, length: 3, text: Box
+token-type: class, token-modifiers: [declaration]
+
+line: 4, column: 4, length: 5, text: field
+token-type: variable, token-modifiers: [declaration]
+
+line: 4, column: 11, length: 3, text: int
+token-type: class, token-modifiers: [defaultLibrary]
+
+line: 6, column: 5, length: 8, text: property
+token-type: class, token-modifiers: [decorator, defaultLibrary]
+
+line: 7, column: 8, length: 5, text: label
+token-type: property, token-modifiers: [declaration, readonly]
+
+line: 7, column: 14, length: 4, text: self
+token-type: parameter, token-modifiers: [declaration, selfParameter]
+
+line: 7, column: 23, length: 3, text: str
+token-type: class, token-modifiers: [defaultLibrary]
+
+line: 10, column: 5, length: 8, text: property
+token-type: class, token-modifiers: [decorator, defaultLibrary]
+
+line: 11, column: 8, length: 4, text: size
+token-type: property, token-modifiers: [declaration]
+
+line: 11, column: 13, length: 4, text: self
+token-type: parameter, token-modifiers: [declaration, selfParameter]
+
+line: 11, column: 22, length: 3, text: int
+token-type: class, token-modifiers: [defaultLibrary]
+
+line: 14, column: 5, length: 4, text: size
+token-type: property
+
+line: 14, column: 10, length: 6, text: setter
+token-type: method, token-modifiers: [decorator]
+
+line: 15, column: 8, length: 4, text: size
+token-type: property, token-modifiers: [declaration]
+
+line: 15, column: 13, length: 4, text: self
+token-type: parameter, token-modifiers: [declaration, selfParameter]
+
+line: 15, column: 19, length: 5, text: value
+token-type: parameter, token-modifiers: [declaration]
+
+line: 15, column: 26, length: 3, text: int
+token-type: class, token-modifiers: [defaultLibrary]
+
+line: 17, column: 5, length: 15, text: cached_property
+token-type: class, token-modifiers: [decorator]
+
+line: 18, column: 8, length: 4, text: area
+token-type: property, token-modifiers: [declaration, readonly]
+
+line: 18, column: 13, length: 4, text: self
+token-type: parameter, token-modifiers: [declaration, selfParameter]
+
+line: 18, column: 22, length: 3, text: int
+token-type: class, token-modifiers: [defaultLibrary]
+
+line: 21, column: 0, length: 3, text: box
+token-type: variable, token-modifiers: [declaration]
+
+line: 21, column: 6, length: 3, text: Box
+token-type: class
+
+line: 22, column: 0, length: 3, text: box
+token-type: variable
+
+line: 22, column: 4, length: 5, text: field
+token-type: property
+
+line: 23, column: 0, length: 3, text: box
+token-type: variable
+
+line: 23, column: 4, length: 5, text: label
+token-type: property, token-modifiers: [readonly]
+
+line: 24, column: 0, length: 3, text: box
+token-type: variable
+
+line: 24, column: 4, length: 4, text: size
+token-type: property
+
+line: 25, column: 0, length: 3, text: box
+token-type: variable
+
+line: 25, column: 4, length: 4, text: area
+token-type: property, token-modifiers: [readonly]
+"#,
+    );
+}
+
+#[test]
+fn readonly_property_renamed_import_test() {
+    let code = r#"
+from functools import cached_property as cp
+
+class Box:
+    @cp
+    def area(self) -> int:
+        return 1
+"#;
+    assert_full_semantic_tokens(
+        &[("main", code)],
+        r#"
+# main.py
+line: 1, column: 5, length: 9, text: functools
+token-type: namespace
+
+line: 1, column: 22, length: 15, text: cached_property
+token-type: class
+
+line: 1, column: 41, length: 2, text: cp
+token-type: class
+
+line: 3, column: 6, length: 3, text: Box
+token-type: class, token-modifiers: [declaration]
+
+line: 4, column: 5, length: 2, text: cp
+token-type: class, token-modifiers: [decorator]
+
+line: 5, column: 8, length: 4, text: area
+token-type: property, token-modifiers: [declaration, readonly]
+
+line: 5, column: 13, length: 4, text: self
+token-type: parameter, token-modifiers: [declaration, selfParameter]
+
+line: 5, column: 22, length: 3, text: int
+token-type: class, token-modifiers: [defaultLibrary]
+"#,
+    );
+}
+
+#[test]
+fn readonly_property_setter_in_if_test() {
+    let code = r#"
+class Box:
+    @property
+    def value(self) -> int:
+        return 1
+
+    if True:
+        @value.setter
+        def value(self, v: int) -> None:
+            pass
+
+box = Box()
+box.value
+box.value = 2
+"#;
+    assert_full_semantic_tokens(
+        &[("main", code)],
+        r#"
+# main.py
+line: 1, column: 6, length: 3, text: Box
+token-type: class, token-modifiers: [declaration]
+
+line: 2, column: 5, length: 8, text: property
+token-type: class, token-modifiers: [decorator, defaultLibrary]
+
+line: 3, column: 8, length: 5, text: value
+token-type: property, token-modifiers: [declaration]
+
+line: 3, column: 14, length: 4, text: self
+token-type: parameter, token-modifiers: [declaration, selfParameter]
+
+line: 3, column: 23, length: 3, text: int
+token-type: class, token-modifiers: [defaultLibrary]
+
+line: 7, column: 9, length: 5, text: value
+token-type: property
+
+line: 7, column: 15, length: 6, text: setter
+token-type: method, token-modifiers: [decorator]
+
+line: 8, column: 12, length: 5, text: value
+token-type: property, token-modifiers: [declaration]
+
+line: 8, column: 18, length: 4, text: self
+token-type: parameter, token-modifiers: [declaration, selfParameter]
+
+line: 8, column: 24, length: 1, text: v
+token-type: parameter, token-modifiers: [declaration]
+
+line: 8, column: 27, length: 3, text: int
+token-type: class, token-modifiers: [defaultLibrary]
+
+line: 11, column: 0, length: 3, text: box
+token-type: variable, token-modifiers: [declaration]
+
+line: 11, column: 6, length: 3, text: Box
+token-type: class
+
+line: 12, column: 0, length: 3, text: box
+token-type: variable
+
+line: 12, column: 4, length: 5, text: value
+token-type: property
+
+line: 13, column: 0, length: 3, text: box
+token-type: variable
+
+line: 13, column: 4, length: 5, text: value
+token-type: property
+"#,
+    );
+}
+
+#[test]
+fn readonly_property_edge_cases_test() {
+    let code = r#"
+import functools
+
+class Box:
+    @property
+    def label(self) -> str:
+        return "box"
+
+class Big(Box):
+    pass
+
+class Writable(Box):
+    @Box.label.setter
+    def label(self, value: str) -> None: ...
+
+class Crate:
+    label: str
+
+class Cached:
+    @functools.cached_property
+    def area(self) -> int:
+        return 1
+
+def f(big: Big, writable: Writable, x: Box | Crate, cached: Cached) -> None:
+    big.label
+    writable.label
+    x.label
+    cached.area
+"#;
+    assert_full_semantic_tokens(
+        &[("main", code)],
+        r#"
+# main.py
+line: 1, column: 7, length: 9, text: functools
+token-type: namespace
+
+line: 3, column: 6, length: 3, text: Box
+token-type: class, token-modifiers: [declaration]
+
+line: 4, column: 5, length: 8, text: property
+token-type: class, token-modifiers: [decorator, defaultLibrary]
+
+line: 5, column: 8, length: 5, text: label
+token-type: property, token-modifiers: [declaration, readonly]
+
+line: 5, column: 14, length: 4, text: self
+token-type: parameter, token-modifiers: [declaration, selfParameter]
+
+line: 5, column: 23, length: 3, text: str
+token-type: class, token-modifiers: [defaultLibrary]
+
+line: 8, column: 6, length: 3, text: Big
+token-type: class, token-modifiers: [declaration]
+
+line: 8, column: 10, length: 3, text: Box
+token-type: class
+
+line: 11, column: 6, length: 8, text: Writable
+token-type: class, token-modifiers: [declaration]
+
+line: 11, column: 15, length: 3, text: Box
+token-type: class
+
+line: 12, column: 5, length: 3, text: Box
+token-type: class
+
+line: 12, column: 9, length: 5, text: label
+token-type: method
+
+line: 12, column: 15, length: 6, text: setter
+token-type: method, token-modifiers: [decorator]
+
+line: 13, column: 8, length: 5, text: label
+token-type: property, token-modifiers: [declaration]
+
+line: 13, column: 14, length: 4, text: self
+token-type: parameter, token-modifiers: [declaration, selfParameter]
+
+line: 13, column: 20, length: 5, text: value
+token-type: parameter, token-modifiers: [declaration]
+
+line: 13, column: 27, length: 3, text: str
+token-type: class, token-modifiers: [defaultLibrary]
+
+line: 15, column: 6, length: 5, text: Crate
+token-type: class, token-modifiers: [declaration]
+
+line: 16, column: 4, length: 5, text: label
+token-type: variable, token-modifiers: [declaration]
+
+line: 16, column: 11, length: 3, text: str
+token-type: class, token-modifiers: [defaultLibrary]
+
+line: 18, column: 6, length: 6, text: Cached
+token-type: class, token-modifiers: [declaration]
+
+line: 19, column: 5, length: 9, text: functools
+token-type: namespace
+
+line: 19, column: 15, length: 15, text: cached_property
+token-type: class, token-modifiers: [decorator]
+
+line: 20, column: 8, length: 4, text: area
+token-type: property, token-modifiers: [declaration, readonly]
+
+line: 20, column: 13, length: 4, text: self
+token-type: parameter, token-modifiers: [declaration, selfParameter]
+
+line: 20, column: 22, length: 3, text: int
+token-type: class, token-modifiers: [defaultLibrary]
+
+line: 23, column: 4, length: 1, text: f
+token-type: function, token-modifiers: [declaration]
+
+line: 23, column: 6, length: 3, text: big
+token-type: parameter, token-modifiers: [declaration]
+
+line: 23, column: 11, length: 3, text: Big
+token-type: class
+
+line: 23, column: 16, length: 8, text: writable
+token-type: parameter, token-modifiers: [declaration]
+
+line: 23, column: 26, length: 8, text: Writable
+token-type: class
+
+line: 23, column: 36, length: 1, text: x
+token-type: parameter, token-modifiers: [declaration]
+
+line: 23, column: 39, length: 3, text: Box
+token-type: class
+
+line: 23, column: 45, length: 5, text: Crate
+token-type: class
+
+line: 23, column: 52, length: 6, text: cached
+token-type: parameter, token-modifiers: [declaration]
+
+line: 23, column: 60, length: 6, text: Cached
+token-type: class
+
+line: 24, column: 4, length: 3, text: big
+token-type: parameter
+
+line: 24, column: 8, length: 5, text: label
+token-type: property, token-modifiers: [readonly]
+
+line: 25, column: 4, length: 8, text: writable
+token-type: parameter
+
+line: 25, column: 13, length: 5, text: label
+token-type: property
+
+line: 26, column: 4, length: 1, text: x
+token-type: parameter
+
+line: 26, column: 6, length: 5, text: label
+token-type: property
+
+line: 27, column: 4, length: 6, text: cached
+token-type: parameter
+
+line: 27, column: 11, length: 4, text: area
+token-type: property, token-modifiers: [readonly]
+"#,
+    );
+}
+
 // An explicit `TypeAlias` is a class, like other type aliases.
 #[test]
 fn explicit_type_alias_test() {
