@@ -1334,7 +1334,11 @@ normalized_union_class: type[SingletonE] | type[SingletonF]
         ("Holder.kind", "class", "property"),
         ("Holder.A", "class", "property, token-modifiers: [readonly]"),
         ("holder.kind", "variable", "property"),
-        ("e.kind", "variable", "property"),
+        (
+            "e.kind",
+            "variable",
+            "property, token-modifiers: [readonly]",
+        ),
         ("X.title", "enum", "enumMember"),
         ("x.title", "variable", "enumMember"),
         ("str_enum_class.title", "class", "enumMember"),
@@ -2496,6 +2500,7 @@ fn attribute_range_skips_classification_but_visits_receiver() {
             },
             &|_| Some((ModuleName::from_str("main"), SymbolKind::Variable)),
             &|_, _| true,
+            &|_, _| false,
         );
         assert_eq!(*classified.borrow(), expected_attributes);
         let tokens: Vec<_> = builder
@@ -2684,6 +2689,8 @@ class C:
     @final
     @property
     def p(self) -> int: ...
+    @p.setter
+    def p(self, value: int) -> None: ...
 C().p
 "#;
     assert_full_semantic_tokens(
@@ -2714,10 +2721,28 @@ token-type: parameter, token-modifiers: [declaration, selfParameter]
 line: 5, column: 19, length: 3, text: int
 token-type: class, token-modifiers: [defaultLibrary]
 
-line: 6, column: 0, length: 1, text: C
+line: 6, column: 5, length: 1, text: p
+token-type: property
+
+line: 6, column: 7, length: 6, text: setter
+token-type: method, token-modifiers: [decorator]
+
+line: 7, column: 8, length: 1, text: p
+token-type: property, token-modifiers: [declaration]
+
+line: 7, column: 10, length: 4, text: self
+token-type: parameter, token-modifiers: [declaration, selfParameter]
+
+line: 7, column: 16, length: 5, text: value
+token-type: parameter, token-modifiers: [declaration]
+
+line: 7, column: 23, length: 3, text: int
+token-type: class, token-modifiers: [defaultLibrary]
+
+line: 8, column: 0, length: 1, text: C
 token-type: class
 
-line: 6, column: 4, length: 1, text: p
+line: 8, column: 4, length: 1, text: p
 token-type: property
 "#,
     );
@@ -2926,7 +2951,7 @@ line: 7, column: 5, length: 15, text: cached_property
 token-type: class, token-modifiers: [decorator]
 
 line: 8, column: 8, length: 1, text: q
-token-type: property, token-modifiers: [declaration]
+token-type: property, token-modifiers: [declaration, readonly]
 
 line: 8, column: 10, length: 4, text: self
 token-type: parameter, token-modifiers: [declaration, selfParameter]
